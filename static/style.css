@@ -1,0 +1,264 @@
+/**
+ * TypeZen Visual System - Final Production Version
+ * Palette: Nord (Arctic Ice)
+ * Feature: Sliding Window Scroll Mask & Glassmorphism Navigation
+ */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Source+Code+Pro&display=swap');
+
+:root {
+    /* Nord Core Palette */
+    --nord0: #2E3440; /* Polar Night (Background) */
+    --nord1: #3B4252; /* Polar Night (UI Elements) */
+    --nord2: #434C5E; /* Hover */
+    --nord3: #4C566A; /* Dimmed Text */
+    --nord4: #D8DEE9; /* Main Text */
+    --nord6: #ECEFF4; /* Bright Text */
+    --nord7: #8FBCBB; /* Frost (Teal) */
+    --nord8: #88C0D0; /* Frost (Light Blue) */
+    --nord9: #81A1C1; /* Frost (Accent Blue) */
+    --nord11: #BF616A; /* Aurora (Red/Errors) */
+    --nord14: #A3BE8C; /* Aurora (Green/Success) */
+
+    --font-ui: 'Inter', sans-serif;
+    --font-text: 'Source Code Pro', monospace;
+}
+
+/* --- Global Reset --- */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: var(--font-ui);
+    background-color: var(--nord0);
+    color: var(--nord4);
+    height: 100vh;
+    overflow: hidden; /* Prevent body scroll, use container scroll */
+}
+
+.hidden { display: none !important; }
+
+/* --- Dashboard / Library View --- */
+#dashboard {
+    padding: 60px 20px;
+    max-width: 1000px;
+    margin: 0 auto;
+    height: 100vh;
+    overflow-y: auto;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 40px;
+}
+
+/* Typography for Header */
+.brand h1 { font-size: 2rem; color: var(--nord8); margin-bottom: 5px; }
+.brand p { color: var(--nord3); font-size: 0.9rem; }
+
+.book-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 25px;
+}
+
+.book-card {
+    background: var(--nord1);
+    padding: 25px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    transition: all 0.3s ease;
+    cursor: pointer;
+    position: relative;
+}
+
+.book-card:hover {
+    transform: translateY(-5px);
+    border-color: var(--nord9);
+    background: var(--nord2);
+}
+
+.book-card h3 {
+    margin-bottom: 15px;
+    color: var(--nord8);
+}
+
+.progress-container {
+    background: var(--nord0);
+    height: 8px;
+    border-radius: 4px;
+    margin: 15px 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+}
+
+.progress-bar {
+    height: 100%;
+    background: var(--nord9);
+    transition: width 0.5s ease;
+}
+
+.delete-btn {
+    margin-top: 15px;
+    background: transparent;
+    border: 1px solid var(--nord11);
+    color: var(--nord11);
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.delete-btn:hover { background: var(--nord11); color: var(--nord6); }
+
+/* --- Reader View (Optimized for Sliding Window) --- */
+.reader-nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 70px;
+    
+    /* Glassmorphism Effect */
+    background: rgba(59, 66, 82, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 40px;
+    border-bottom: 1px solid rgba(129, 161, 193, 0.2);
+    z-index: 100;
+}
+
+.stats-ribbon {
+    display: flex;
+    gap: 30px;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.stats-ribbon b, .stats-ribbon span { color: var(--nord4); }
+.stats-ribbon span[id] { color: var(--nord8); margin-left: 5px; }
+
+/* The Infinite Scroll Container */
+.typing-container {
+    max-width: 850px;
+    margin: 0 auto; /* Removed top margin as padding handles spacing */
+    height: 100vh;
+    overflow-y: scroll;
+    
+    /* Large padding to keep the active line vertically centered */
+    padding: 45vh 0; 
+    
+    scrollbar-width: none; /* Firefox */
+    
+    /* Fade Mask for Focus (Top and Bottom edges fade out) */
+    mask-image: linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%);
+}
+
+.typing-container::-webkit-scrollbar { display: none; } /* Chrome/Safari */
+
+.text-stream {
+    font-family: var(--font-text);
+    font-size: 1.6rem;
+    line-height: 2.8rem; /* Increased line-height for better readability */
+    color: var(--nord3); /* Dimmed untyped text */
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* Character States */
+.text-stream span.correct { color: var(--nord6); }
+.text-stream span.incorrect { 
+    color: var(--nord11); 
+    background: rgba(191, 97, 106, 0.15);
+    border-bottom: 2px solid var(--nord11);
+}
+
+/* Caret Logic */
+.active-char {
+    position: relative;
+    /* Highlight the active character subtly */
+    color: var(--nord4) !important; 
+    background: rgba(136, 192, 208, 0.15);
+    border-radius: 2px;
+}
+
+.active-char::after {
+    content: '';
+    position: absolute;
+    left: 0; bottom: -2px;
+    width: 100%; height: 3px;
+    background: var(--nord8); /* Cyan caret */
+    box-shadow: 0 0 8px var(--nord8); /* Glow effect */
+    animation: blink-caret 1s infinite;
+}
+
+@keyframes blink-caret { 
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+}
+
+/* --- Buttons & Inputs --- */
+.primary-btn {
+    background: var(--nord9);
+    color: var(--nord0);
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: opacity 0.2s;
+}
+
+.primary-btn:hover { opacity: 0.9; }
+
+#back-to-lib {
+    background: transparent;
+    border: 1px solid var(--nord3);
+    color: var(--nord4);
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+}
+
+#back-to-lib:hover {
+    border-color: var(--nord8);
+    color: var(--nord8);
+}
+
+#hidden-input { 
+    opacity: 0; 
+    position: absolute; 
+    pointer-events: none; 
+}
+
+/* --- Translator Overlay --- */
+#translator-popup {
+    position: absolute;
+    background: var(--nord1);
+    border: 1px solid var(--nord9);
+    padding: 15px;
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    z-index: 1000;
+    min-width: 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.divider {
+    height: 1px;
+    background: var(--nord3);
+    width: 100%;
+}
+
+#word-orig { font-weight: bold; color: var(--nord8); }
+#word-trans { color: var(--nord14); font-style: italic; }
